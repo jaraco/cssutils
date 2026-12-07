@@ -169,6 +169,14 @@ class TestProperty(basetest.BaseTestCase):
         p.value = 'red'
         assert p.valid is False
 
+    def test_at_keyword_in_name_or_priority(self):
+        "at-keyword inside a name or priority is a syntax error, not a TypeError"
+        p = cssutils.css.property.Property('top', '1px')
+        with pytest.raises(xml.dom.SyntaxErr):
+            p.name = 'b@c'
+        with pytest.raises(xml.dom.SyntaxErr):
+            p.priority = '!@x'
+
     def test_priority(self):
         "Property.priority"
         p = cssutils.css.property.Property('top', '1px', 'important')
