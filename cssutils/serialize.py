@@ -29,6 +29,42 @@ def _escapecss(e):
 codecs.register_error('escapecss', _escapecss)
 
 
+def _escape_identifier(value):
+    """Serialize an identifier value, escaping characters that require it."""
+    out = []
+    i = 0
+    length = len(value)
+    while i < length:
+        char = value[i]
+        if char == '\\':
+            out.append(char)
+            i += 1
+            if i < length:
+                out.append(value[i])
+                i += 1
+            continue
+
+        code = ord(char)
+        is_digit = '0' <= char <= '9'
+        if code == 0:
+            out.append('\ufffd')
+        elif (
+            code <= 0x1F
+            or code == 0x7F
+            or is_digit
+            and (i == 0 or (i == 1 and value[0] == '-'))
+        ):
+            out.append(f'\\{code:x} ')
+        elif char == '-' and length == 1:
+            out.append('\\-')
+        elif char in '-_' or (char.isascii() and char.isalnum()) or code >= 0x80:
+            out.append(char)
+        else:
+            out.append('\\' + char)
+        i += 1
+    return ''.join(out)
+
+
 class Preferences:
     r"""Control output of CSSSerializer.
 
@@ -853,6 +889,8 @@ class CSSSerializer:
 
                         out.append(f'{prefix}|{name}', type_, space=False)
                 else:
+                    if type_ == 'class' and val.startswith('.'):
+                        val = val[0] + _escape_identifier(val[1:])
                     out.append(val, type_, space=False, keepS=True)
 
             return out.value()

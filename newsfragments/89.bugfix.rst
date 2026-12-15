@@ -1,0 +1,1 @@
+Re-escape selector identifiers that require escaping during serialization.

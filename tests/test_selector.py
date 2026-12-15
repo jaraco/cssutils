@@ -405,6 +405,16 @@ class TestSelector(basetest.BaseTestCase):
         # only set as not complete
         self.do_raise_r(tests, att='_setSelectorText')
 
+    def test_selectorText_escaped_identifiers(self):
+        cssutils.log.setLevel('CRITICAL')
+        for selector in (r'.\31 st-place', r'.\31 23'):
+            sheet = cssutils.parseString(f'{selector} {{ color: red }}')
+            out = sheet.cssText
+            assert selector.encode() in out
+            reparsed = cssutils.parseString(out)
+            assert len(reparsed.cssRules) == 1
+            assert reparsed.cssRules[0].selectorText == selector
+
     def test_specificity(self):
         "Selector.specificity"
         selector = cssutils.css.Selector()
