@@ -1,0 +1,1 @@
+``cssutils.getUrls`` now accepts a single CSS rule as well as a stylesheet.
