@@ -760,59 +760,69 @@ class CSSCalc(CSSFunction):
     def _setCssText(self, cssText):
         self._checkReadonly()
 
-        types = self._prods  # rename!
+        start = Prod(
+            name='CALC',
+            match=lambda t, v: t == self._prods.FUNCTION and normalize(v) == 'calc(',
+        )
+        self._parse_expression(cssText, start)
 
-        _operator = Choice(
-            Prod(
-                name='Operator */',
-                match=lambda t, v: v in '*/',
-                toSeq=lambda t, tokens: (t[0], t[1]),
-            ),
+    def _parse_expression(self, cssText, start):
+        def group(token, tokens):
+            # Reuse the calc grammar but keep the bare opening parenthesis.
+            value = CSSCalc(parent=self)
+            value._parse_expression(pushtoken(token, tokens), PreDef.char('group', '('))
+            return 'group', value
+
+        def spaces(minimum=0):
+            # Comments can separate successive whitespace tokens.
+            return Sequence(PreDef.S(), minmax=lambda: (minimum, None))
+
+        product = Sequence(
+            Prod(name='Operator */', match=lambda t, v: v in '*/'),
+            spaces(),
+        )
+        operator = Choice(
+            product,
             Sequence(
-                PreDef.S(),
+                spaces(1),
                 Choice(
+                    product,
                     Sequence(
-                        Prod(
-                            name='Operator */',
-                            match=lambda t, v: v in '*/',
-                            toSeq=lambda t, tokens: (t[0], t[1]),
-                        ),
-                        PreDef.S(optional=True),
-                    ),
-                    Sequence(
-                        Prod(
-                            name='Operator +-',
-                            match=lambda t, v: v in '+-',
-                            toSeq=lambda t, tokens: (t[0], t[1]),
-                        ),
-                        PreDef.S(),
+                        Prod(name='Operator +-', match=lambda t, v: v in '+-'),
+                        spaces(1),
                     ),
                     PreDef.funcEnd(stop=True, mayEnd=True),
                 ),
             ),
         )
 
-        _operant = lambda: Choice(
-            _DimensionProd(self), _CalcValueProd(self), _CSSVariableProd(self)
-        )
+        def operand():
+            return Choice(
+                _DimensionProd(self),
+                _CalcValueProd(self),
+                _CSSVariableProd(self),
+                PreDef.char('group', '(', toSeq=group),
+            )
 
         prods = Sequence(
-            Prod(
-                name='CALC',
-                match=lambda t, v: t == types.FUNCTION and normalize(v) == 'calc(',
-            ),
-            PreDef.S(optional=True),
-            _operant(),
-            Sequence(_operator, _operant(), minmax=lambda: (0, None)),
+            start,
+            spaces(),
+            operand(),
+            Sequence(operator, operand(), minmax=lambda: (0, None)),
             PreDef.funcEnd(stop=True),
         )
 
-        # store: name of variable
         ok, seq, _store, _unused = ProdParser().parse(
             cssText, 'CSSCalc', prods, checkS=True
         )
-        self.wellformed = ok
-        if ok:
+        # PreDef.S may end a production and EOF skips the final grammar check.
+        if ok and (not seq or seq[-1].value != ')'):
+            ok = False
+            self._log.error('CSSCalc: Missing closing parenthesis')
+        self.wellformed = ok and all(
+            getattr(item.value, 'wellformed', True) for item in seq
+        )
+        if self.wellformed:
             self._setSeq(seq)
 
     cssText = property(

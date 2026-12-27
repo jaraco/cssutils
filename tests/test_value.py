@@ -301,8 +301,77 @@ class TestPropertyValue(basetest.BaseTestCase):
             'calc(4em / )',
             'calc(1 + + 1)',
             'calc(1 ++ 1)',
+            'calc(())',
+            'calc((1 + 2)',
+            'calc((1px + 2px)))',
+            'calc((1px+2px) * 3)',
+            'calc((1px) (2px))',
         ]
         self.do_raise_r_list(tests, xml.dom.SyntaxErr)
+
+    @pytest.mark.parametrize(
+        'value',
+        [
+            'calc((100vw - 600px) * 10)',
+            'calc((10px + 2px) / 3)',
+            'calc(18px / (2 + 1))',
+            'calc((2 + (3 - 1)) * calc(4px + 1px))',
+            'calc((var(--gap) + 1px) * 3)',
+        ],
+    )
+    def test_grouped_calc(self, value):
+        sheet = cssutils.parseString(f'a {{ font-size: {value}; color: red }}')
+        expected = f'a {{\n    font-size: {value};\n    color: red\n    }}'
+        assert sheet.cssText.decode() == expected
+
+    def test_grouped_calc_roundtrip(self):
+        value = cssutils.css.PropertyValue('calc((1px/* gap */ + 3px)/ 2)')
+        assert value.cssText == 'calc((1px /* gap */ + 3px) / 2)'
+        assert cssutils.css.PropertyValue(value.cssText).cssText == value.cssText
+
+    @pytest.mark.parametrize('group', ['(1px + )', '(var() + 2px)'])
+    def test_invalid_calc_group(self, group):
+        sheet = cssutils.parseString(f'a {{ width: calc({group} * 2); color: red }}')
+        assert sheet.cssText == b'a {\n    color: red\n    }'
+
+    @pytest.mark.parametrize(
+        'value',
+        [
+            'calc(1px* /*x*/',
+            'calc(1px + /*x*/',
+            'calc((1px + 2px) * /*x*/',
+            'calc((1px) /*x*/',
+            'calc((1px + 2px) / /*x*/)',
+        ],
+    )
+    def test_incomplete_calc_with_comment(self, value):
+        with pytest.raises(xml.dom.SyntaxErr):
+            cssutils.css.PropertyValue(value)
+
+    def test_unclosed_calc_at_eof(self):
+        sheet = cssutils.parseString('a { color: red; width: calc(1px* /*x*/')
+        assert sheet.cssText == b'a {\n    color: red\n    }'
+
+    @pytest.mark.parametrize(
+        ('value', 'minified'),
+        [
+            ('calc(1px * /*x*/ 2)', 'calc(1px * 2)'),
+            ('calc((1px + 2px) * /*x*/ 2)', 'calc((1px + 2px) * 2)'),
+            ('calc((1px) /*x*/)', 'calc((1px))'),
+        ],
+    )
+    def test_complete_calc_with_comment(self, value, minified):
+        parsed = cssutils.css.PropertyValue(value)
+        assert parsed.cssText == value
+        cssutils.ser.prefs.useMinified()
+        assert parsed.cssText == minified
+
+    @pytest.mark.parametrize('value', ['calc((0px + 1px) * 2)', 'calc(0em + 1em)'])
+    def test_calc_zero_length(self, value):
+        parsed = cssutils.css.PropertyValue(value)
+        assert parsed.cssText == parsed[0].value == value
+        cssutils.ser.prefs.useMinified()
+        assert parsed.cssText == value
 
     def test_list(self):
         "PropertyValue[index]"
