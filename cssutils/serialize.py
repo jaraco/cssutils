@@ -1054,6 +1054,7 @@ class CSSSerializer:
                 dim = value.dimension or ''
                 if value.value == 0:
                     val = '0'
+                    # Preserve the type of a zero operand inside calc().
                     if value.dimension in (
                         'cm',
                         'mm',
@@ -1063,7 +1064,7 @@ class CSSSerializer:
                         'pt',
                         'em',
                         'ex',
-                    ):
+                    ) and not isinstance(value.parent, cssutils.css.CSSCalc):
                         dim = ''
                 elif value.value == int(value.value):
                     # cut off after . which is zero anyway
@@ -1127,13 +1128,11 @@ class CSSSerializer:
 
                 if valuesOnly and type_ == cssutils.css.CSSComment:
                     continue
-                elif hasattr(val, 'cssText'):
-                    # RGBColor or CSSValue if a CSSValueList
-                    out.append(val.cssText, type_)
                 elif type_ == 'CHAR' and val in '-+*/':
                     out.append(val, type_, alwaysS=True)
                 else:
-                    out.append(val, type_)
+                    # Reading cssText also serializes all nested expressions.
+                    out.append(getattr(val, 'cssText', val), type_)
 
             return out.value()
 
