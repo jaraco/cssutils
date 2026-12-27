@@ -314,6 +314,25 @@ class TestCSSutils(basetest.BaseTestCase):
         }
         cssutils.ser.prefs.keepAllProperties = False
 
+    def test_getUrls_style_rule(self):
+        style = cssutils.parseStyle('background-image: url("image.png")')
+        rule = cssutils.css.CSSStyleRule(selectorText="html", style=style)
+        assert list(cssutils.getUrls(rule)) == ['image.png']
+        assert rule.parentStyleSheet is None
+
+    def test_getUrls_import_rule(self):
+        rule = cssutils.css.CSSImportRule()
+        assert list(cssutils.getUrls(rule)) == []
+        rule.href = 'theme.css'
+        assert list(cssutils.getUrls(rule)) == ['theme.css']
+
+    def test_getUrls_media_rule(self):
+        sheet = cssutils.parseString(
+            'a {background: url(a)} @media print {b {background: url(b)}}'
+        )
+        assert list(cssutils.getUrls(sheet.cssRules[1])) == ['b']
+        assert list(cssutils.getUrls(sheet)) == ['a', 'b']
+
     def test_replaceUrls(self):
         "cssutils.replaceUrls()"
         cssutils.ser.prefs.keepAllProperties = True

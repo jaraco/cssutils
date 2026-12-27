@@ -193,17 +193,19 @@ def _style_declarations(base):
 
 
 def getUrls(sheet):
-    """Retrieve all ``url(urlstring)`` values (in e.g.
-    :class:`cssutils.css.CSSImportRule` or ``cssutils.css.CSSValue``
-    objects of given `sheet`.
+    """Retrieve URLs from import rules and property values.
 
     :param sheet:
-        :class:`cssutils.css.CSSStyleSheet` object whose URLs are yielded
+        A :class:`cssutils.css.CSSStyleSheet` or a single
+        :class:`cssutils.css.CSSRule`, including its nested rules.
 
     This function is a generator. The generated URL values exclude ``url(`` and
     ``)`` and surrounding single or double quotes.
     """
-    imports = (rule.href for rule in sheet if rule.type == rule.IMPORT_RULE)
+    rules = sheet
+    if isinstance(sheet, css.CSSRule):
+        rules = (sheet,) if sheet.wellformed else ()
+    imports = (rule.href for rule in rules if rule.type == rule.IMPORT_RULE)
 
     other = (
         value.uri
