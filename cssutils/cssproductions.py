@@ -16,9 +16,10 @@ __all__ = ['MACROS', 'PRODUCTIONS', 'CSSProductions']
 # a complete list of css3 macros
 MACROS = {
     'nonascii': r'[^\0-\177]',
-    'unicode': r'\\[0-9A-Fa-f]{1,6}(?:{nl}|{s})?',
+    # the lookahead keeps hex digits from being split in several ways (exponential backtracking)
+    'unicode': r'\\(?:[0-9A-Fa-f]{1,6}(?![0-9A-Fa-f])|[0-9A-Fa-f]{6})(?:{nl}|{s})?',
     # 'escape': r'{unicode}|\\[ -~\200-\777]',
-    'escape': r'{unicode}|\\[^\n\r\f0-9a-f]',
+    'escape': r'{unicode}|\\[^\n\r\f0-9A-Fa-f]',
     'nmstart': r'[_a-zA-Z]|{nonascii}|{escape}',
     'nmchar': r'[-_a-zA-Z0-9]|{nonascii}|{escape}',
     'string1': r'"([^\n\r\f\\"]|\\{nl}|{escape})*"',

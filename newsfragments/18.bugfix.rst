@@ -1,0 +1,1 @@
+Fixed exponential time when parsing an unterminated string that contains hex escapes such as ``\f175``.

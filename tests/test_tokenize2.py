@@ -4,6 +4,7 @@ TODO: old tests as new ones are **not complete**!
 """
 
 import sys
+import time
 from typing import ClassVar
 
 import pytest
@@ -555,6 +556,14 @@ class TestTokenizer:
             tokens = list(tokenizer.tokenize(css, fullsheet=True))
             # EOF is added so -1
             assert len(tokens) - 1 == len(value)
+
+    @pytest.mark.parametrize('escape', [r'\f175', r'\F175'])
+    def test_unterminated_string_with_escapes_is_fast(self, escape):
+        """hex escapes in an unterminated string must not backtrack exponentially"""
+        css = "'" + f'.s:before{{content:"{escape}"}}' * 20
+        start = time.perf_counter()
+        list(Tokenizer().tokenize(css, fullsheet=True))
+        assert time.perf_counter() - start < 1
 
 
 class TestTokenizerUtils:
